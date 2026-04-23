@@ -21,21 +21,15 @@ from typing import Dict, List, Optional, Tuple
 
 import requests
 from dotenv import load_dotenv
-from huggingface_hub import login
 
 # Add project root to PYTHONPATH
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(PROJECT_ROOT)
 
-from import_tools.utils import (
-    uecfood256_labels,
-    food101_labels,
-    afd_labels,
-    fruitveg81_labels,
-)
-
-from ask.chat import AskFoodSearch
-
+from openai import OpenAI
+from pydantic import BaseModel
+from transformers import  AutoTokenizer, pipeline
+import torch
 
 # ---------------------------------------------------------------------
 # Environment Setup
@@ -50,6 +44,168 @@ BASE_IMAGE_URL = os.getenv("BASE_IMAGE_URL")
 
 if USDA_API_KEY is None:
     raise EnvironmentError("USDA_KEY is missing in environment variables.")
+
+
+load_dotenv()
+
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+
+class Response(BaseModel):
+    response: str
+    
+fruitveg81_labels = os.listdir("dataset/image/not_merged/fruitveg81/train")
+food101_labels = os.listdir("dataset/image/not_merged/food101/train")
+uecfood256_labels = os.listdir("dataset/image/not_merged/uecfood256/train")
+afd_labels = os.listdir("dataset/image/not_merged/AFD/train")
+    
+def load_client(model_name):
+    tokenizer = AutoTokenizer.from_pretrained(model_name)
+    return pipeline(
+        "text-generation",
+        model=model_name,
+        torch_dtype=torch.float16,
+        device_map="auto",
+        max_new_tokens=64,
+        temperature=0.7,
+        top_p=0.95,
+        top_k=50,
+        do_sample=True,
+        pad_token_id=tokenizer.eos_token_id,
+        eos_token_id=tokenizer.eos_token_id,
+        bos_token_id=tokenizer.bos_token_id,
+        use_cache=True,
+    )
+
+    
+
+class AskFoodSearch:
+    def __init__(self, model_name="tiiuae/Falcon3-7B-Instruct"):
+        self.client =  OpenAI(api_key=OPENAI_API_KEY)
+        self.model_name = model_name
+    
+    def choose_message(self, prompt, is_gpt=True):
+        return (
+            [
+                {
+                    "role": "system",
+                    "content": "You are a food science assistant."
+                    "Your task is to check whether two food labels refer to the same food item"
+                    "Respond ONLY with a JSON object containing the key 'response'."
+                    "The value MUST be either 'yes' or 'no'."
+                    "Do not include explanations."
+                },
+                {"role": "user", "content": prompt},
+            ]
+            if is_gpt
+            else [
+                {
+                    "role": "system",
+                    "content": "You are a food science assistant."
+                    "Your task is to check whether two food labels refer to the same food item"
+                    # "Respond ONLY with a JSON object containing the key 'response'."
+                    "The value MUST be either 'yes' or 'no'."
+                    "Do not include explanations."
+                },
+                {"role": "user", "content": prompt},
+            ]
+        )
+        
+    def ask_if_food_is_fruit_or_vegetable(self, label):
+        messages = [
+            {
+                "role": "system",
+                "content": "You are a food science assistant."
+                "Your task is to determine whether a given food label refers to a fruit or a vegetable."
+                "Respond ONLY with a JSON object containing the key 'response'."
+                "The value MUST be either 'fruit' or 'vegetable'."
+                "Do not include explanations."
+            },
+            {"role": "user", "content": f"Is this food a fruit or vegetable? '{label}'"},
+        ]
+        if self.model_name in ["gpt-4o-mini", "gpt-3.5-turbo"]:
+            completion = self.client.beta.chat.completions.parse(
+                model=self.model_name,
+                messages=messages,
+                response_format=Response
+            )
+            return completion.choices[0].message.parsed.response
+        else:
+            pipe = load_client(self.model_name)
+            response = pipe(messages)
+            return response[0]['generated_text'][2]['content'].strip().strip('.')
+    
+    def use_gpt4(self, label_1: str, label_2: str):
+
+        prompt = f"Are these two food labels semantically equivalent? '{label_1}' and '{label_2}'"
+        completion = self.client.beta.chat.completions.parse(
+            model="gpt-4o-mini",
+            messages=self.choose_message(prompt),
+            response_format=Response
+        )
+        return completion.choices[0].message.parsed.response
+    
+    def use_free_model(self, label_1: str, label_2: str):
+        pipe = load_client(self.model_name)
+        prompt = f"Are these two food labels semantically equivalent? '{label_1}' and '{label_2}'"
+        messages = self.choose_message(prompt, is_gpt=False)
+        response = pipe(messages)
+        return response[0]['generated_text'][2]['content'].strip().strip('.')
+    
+
+    def update_food_file_with_food_type(
+        self,
+        input_file_path: str,
+        output_file_path: str,
+        label_field: str = "food_class",
+        output_key: str = "food_type"
+    ):
+        """
+        Stream-process a JSON file containing a list of food items,
+        classify each food as fruit or vegetable using the LLM,
+        and write each updated item immediately to the output file.
+        """
+
+        # 1. Load input file
+        with open(input_file_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+
+        if not isinstance(data, list):
+            raise ValueError("Input JSON must be a list of food objects")
+
+        # 2. Open output file and start JSON array
+        with open(output_file_path, "w", encoding="utf-8") as out:
+            out.write("[\n")
+
+            first_item = True
+
+            for item in data:
+                if label := item.get(label_field):
+                    try:
+                        result = self.ask_if_food_is_fruit_or_vegetable(label)
+                        print(f"[INFO] Classified '{label}' as '{result}'")
+                        item[output_key] = result
+                    except Exception as e:
+                        print(f"[WARNING] Failed to classify '{label}': {e}")
+                        item[output_key] = None
+                else:
+                    item[output_key] = None
+
+                # Write comma if not the first element
+                if not first_item:
+                    out.write(",\n")
+                else:
+                    first_item = False
+
+                # Write the item immediately
+                json.dump(item, out, ensure_ascii=False, indent=2)
+
+                # Force flush to disk (important for long runs)
+                out.flush()
+
+            # 3. Close JSON array
+            out.write("\n]")
+
+        print(f"File updated incrementally: {output_file_path}")
 
 
 # ---------------------------------------------------------------------
@@ -506,24 +662,91 @@ class USDAFoodEnrichmentService:
 # Application Entry Point
 # ---------------------------------------------------------------------
 
-def main() -> None:
-    """
-    Execute dataset enrichment.
-    """
+if __name__ == "__main__":
 
-    asker = AskFoodSearch()
-
-    service = USDAFoodEnrichmentService(asker)
-
-    output_uec = "json/old/uecfood256_usda_enriched.json"
-
-    service.process_dataset(
-        labels=uecfood256_labels,
-        output_file=output_uec,
-        is_fruit_veg=False,
-        image_base_url=f"{BASE_IMAGE_URL}/uecfood256/",
+    parser = argparse.ArgumentParser(
+        description="USDA Food Dataset Enrichment Service"
     )
 
+    # ---------------- Dataset Selection ----------------
+    parser.add_argument(
+        "--dataset",
+        type=str,
+        choices=["uecfood256", "food101", "afd", "fruitveg81"],
+        help="Predefined dataset to enrich"
+    )
 
-if __name__ == "__main__":
-    main()
+    parser.add_argument(
+        "--food-labels",
+        type=str,
+        help="Path of the image dataset folder containing a list of food labels"
+    )
+
+    # ---------------- Output ----------------
+    parser.add_argument(
+        "--output-file",
+        type=str,
+        required=True,
+        help="Path to output enriched JSON file"
+    )
+
+    parser.add_argument(
+        "--cache-file",
+        type=str,
+        default="usda_cache.json",
+        help="Path to local cache file"
+    )
+
+    parser.add_argument(
+        "--image-base-url",
+        type=str,
+        default=None,
+        help="Base URL for images"
+    )
+
+    parser.add_argument(
+        "--fruit-veg",
+        action="store_true",
+        help="Enable raw fruit/vegetable mode"
+    )
+
+    args = parser.parse_args()
+
+    # ---------------- Dataset Loading ----------------
+    if args.dataset:
+        if args.dataset == "uecfood256":
+            labels = uecfood256_labels
+        elif args.dataset == "food101":
+            labels = food101_labels
+        elif args.dataset == "afd":
+            labels = afd_labels
+        elif args.dataset == "fruitveg81":
+            labels = fruitveg81_labels
+        else:
+            raise ValueError("Unsupported dataset.")
+    elif args.food_labels:
+        labels = os.listdir(args.food_labels)
+    else:
+        raise ValueError(
+            "You must specify either --dataset or --food-labels"
+        )
+
+    # ---------------- Service Init ----------------
+    asker = AskFoodSearch()
+
+    service = USDAFoodEnrichmentService(
+        asker=asker,
+        cache_file=args.cache_file
+    )
+
+    os.makedirs(os.path.dirname(args.output_file), exist_ok=True)
+
+    # ---------------- Run Pipeline ----------------
+    service.process_dataset(
+        labels=labels,
+        output_file=args.output_file,
+        is_fruit_veg=args.fruit_veg,
+        image_base_url=args.image_base_url
+    )
+
+    print("\nEnrichment pipeline completed successfully.")

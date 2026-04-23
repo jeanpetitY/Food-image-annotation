@@ -1,0 +1,1 @@
+from src.infrastructure.clients.sparql_client import execute_sparql_query

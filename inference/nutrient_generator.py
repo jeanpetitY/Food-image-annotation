@@ -14,6 +14,7 @@ device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 import torch
 import random
 import numpy as np, ast
+import argparse
 
 def set_seed(seed=42):
     random.seed(seed)
@@ -663,207 +664,92 @@ class FoodAssistant:
 
 
 
-rag = RAGRecipe(index_name="icml-paper")
-rag.load_clip()
-rag.set_text_model()
-# output_file = "results/falcon/beit/not_rag/merged.csv"
-# output_file = "results/falcon/beit/not_rag/food101.csv"
-# output_file = "results/falcon/beit/not_rag/uecfood256.csv"
-output_file = "results/falcon/beit/not_rag/fruitveg81.csv"
-
-# output_file = "results/falcon/beit/rag/fruitveg81.csv"
-# output_file = "results/falcon/beit/rag/food101.csv"
-# output_file = "results/falcon/beit/rag/merged.csv"
-# output_file = "results/falcon/beit/rag/uecfood256.csv"
-
-# output_file = "results/falcon/vit/merged.csv"
-# output_file = "results/falcon/vit/food101.csv"
-# output_file = "results/falcon/vit/uecfood256.csv"
-# output_file = "results/falcon/vit/fruitveg81.csv"
-
-
-
-assistant = FoodAssistant(rag=rag)
-def predict_beit_with_falcon():
-    """ AFD output without rag"""
-    # print("======================AFD without rag================================")
-    # input_file = "dataset/multimodal/not_merged/test/AFD_test.json"
-    # output_file = "results/falcon/beit/not_rag/afd.csv"
-    # assistant.process_json_and_predict(
-    #     input_file=input_file,
-    #     output_file=output_file,
-    #     is_selective=True,
-    #     is_rag=False
-    # )
-    # ===================
-    """ AFD output with rag"""
-    # print("======================AFD with rag================================")
-    # input_file = "dataset/multimodal/not_merged/test/AFD_test.json"
-    # output_file = "results/falcon/beit/rag/afd.csv"
-    # assistant.process_json_and_predict(
-    #     input_file=input_file,
-    #     output_file=output_file,
-    #     is_selective=True,
-    #     is_rag=True
-    # )
-    
-    """ AFD semantic search output"""
-    # input_file = "dataset/multimodal/not_merged/test/AFD_test.json"
-    # output_file = "results/falcon/beit/semantic_search/afd.csv"
-    # assistant.predict_with_semantic_search(
-    #     input_file=input_file,
-    #     output_file=output_file
-    # )
-    
-    # """ AFD semantic search output"""
-    # input_file = "dataset/multimodal/not_merged/test/AFD_test.json"
-    # output_file = "results/falcon/beit/60%/afd.csv"
-    # assistant.process_json_and_predict(
-    #     input_file=input_file,
-    #     output_file=output_file,
-    #     is_selective=True,
-    #     is_rag=False,
-    #     is_ablation_study=True,
-    #     rag_ratio=0.6
-    # )
-    
-    """ FruitVege81 output without rag"""
-    # print("======================FruitVeg81 without rag================================")
-    # input_file = "dataset/multimodal/not_merged/test/fruitveg81_test.json"
-    # output_file = "results/falcon/beit/not_rag/fruitveg81.csv"
-    # assistant.process_json_and_predict(
-    #     input_file=input_file,
-    #     output_file=output_file,
-    #     is_selective=True,
-    #     is_rag=False
-    # )
-    # ===================
-    """ FruitVege81 output with rag"""
-    # print("======================FruitVeg81 with rag================================")
-    # input_file = "dataset/multimodal/not_merged/test/fruitveg81_test.json"
-    # output_file = "results/falcon/beit/rag/fruitveg81.csv"
-    # assistant.process_json_and_predict(
-    #     input_file=input_file,
-    #     output_file=output_file,
-    #     is_selective=True,
-    #     is_rag=True
-    # )
-    
-    """ FruitVege81 semantic search output"""
-    # input_file = "dataset/multimodal/not_merged/test/fruitveg81_test.json"
-    # output_file = "results/falcon/beit/semantic_search/fruitveg81.csv"
-    # assistant.predict_with_semantic_search(
-    #     input_file=input_file,
-    #     output_file=output_file
-    # )
-    
-    """ AFD semantic search output"""
-    input_file = "dataset/multimodal/not_merged/test/fruitveg81_test.json"
-    output_file = "results/falcon/beit/40%/fruitveg81.csv"
-    assistant.process_json_and_predict(
-        input_file=input_file,
-        output_file=output_file,
-        is_selective=True,
-        is_rag=False,
-        is_ablation_study=True,
-        rag_ratio=0.4
-    )
-    
-    """ Food101 output with rag"""
-    # print("======================Food101 with rag================================")
-    # input_file = "dataset/multimodal/not_merged/test/food101_test.json"
-    # output_file = "results/falcon/beit/rag/food101.csv"
-    # assistant.process_json_and_predict(
-    #     input_file=input_file,
-    #     output_file=output_file,
-    #     is_selective=True,
-    #     is_rag=True
-    # )
-    # # =====================
-    """ Food101 output without rag"""
-    # print("======================Food101 without rag================================")
-    # input_file = "dataset/multimodal/not_merged/test/food101_test.json"
-    # output_file = "results/falcon/beit/not_rag/food101.csv"
-    # assistant.process_json_and_predict(
-    #     input_file=input_file,
-    #     output_file=output_file,
-    #     is_selective=True,
-    #     is_rag=False
-    # )
-    
-    """ Food101 semantic search output"""
-    # input_file = "dataset/multimodal/not_merged/test/food101_test.json"
-    # output_file = "results/falcon/beit/semantic_search/food101.csv"
-    # assistant.predict_with_semantic_search(
-    #     input_file=input_file,
-    #     output_file=output_file
-    # )
-    
-    # ======================
-    """ UECFOOD256 output with rag"""
-    # print("======================uecfood256 without rag================================")
-    # input_file = "dataset/multimodal/not_merged/test/uecfood256_test.json"
-    # output_file = "results/falcon/beit/rag/uecfood256_1.csv"
-    # assistant.process_json_and_predict(
-    #     input_file=input_file,
-    #     output_file=output_file,
-    #     is_selective=True,
-    #     is_rag=True
-    # )
-    
-    
-    # # =====================
-    """ UECFOOD256 output without rag"""
-    # print("======================uecfood256 without rag================================")
-    # input_file = "dataset/multimodal/not_merged/test/uecfood256_test.json"
-    # output_file = "results/falcon/beit/not_rag/uecfood256.csv"
-    # assistant.process_json_and_predict(
-    #     input_file=input_file,
-    #     output_file=output_file,
-    #     is_selective=True,
-    #     is_rag=False
-    # )
-    
-    """ UECFOOD256 semantic search output"""
-    # input_file = "dataset/multimodal/not_merged/test/uecfood256_test.json"
-    # output_file = "results/falcon/beit/semantic_search/uecfood256.csv"
-    # assistant.predict_with_semantic_search(
-    #     input_file=input_file,
-    #     output_file=output_file
-    # )
-    
-    
-    
-    # =====================
-    # """ Merged output without rag"""
-    # input_file = "dataset/multimodal/merged/merged_test.json"
-    # output_file = "results/falcon/beit/not_rag/merged.csv"
-    # assistant.process_json_and_predict(
-    #     input_file=input_file,
-    #     output_file=output_file,
-    #     is_selective=True,
-    #     is_rag=False
-    # )
-    
-    # # =====================
-    # """ Merged output with rag"""
-    # input_file = "dataset/multimodal/merged/merged_test.json"
-    # output_file = "results/falcon/beit/rag/merged.csv"
-    # assistant.process_json_and_predict(
-    #     input_file=input_file,
-    #     output_file=output_file,
-    #     is_selective=True,
-    #     is_rag=True
-    # )
-    
-    """ Merged semantic search output"""
-    # input_file = "dataset/multimodal/merged/merged_test.json"
-    # output_file = "results/falcon/beit/semantic_search/merged.csv"
-    # assistant.predict_with_semantic_search(
-    #     input_file=input_file,
-    #     output_file=output_file
-    # )
-    
-
 if __name__ == "__main__":
-    predict_beit_with_falcon()
+
+    parser = argparse.ArgumentParser(
+        description="Food Multimodal RAG Pipeline"
+    )
+
+    # ------------------ Core ------------------
+    parser.add_argument(
+        "--index-name",
+        type=str,
+        required=True,
+        help="Pinecone index name"
+    )
+
+    parser.add_argument(
+        "--input-file",
+        type=str,
+        required=True,
+        help="Path to input JSON file"
+    )
+
+    parser.add_argument(
+        "--output-file",
+        type=str,
+        required=True,
+        help="Path to output CSV file"
+    )
+
+    # ------------------ Modes ------------------
+    parser.add_argument(
+        "--mode",
+        type=str,
+        choices=["rag", "no_rag", "semantic_search"],
+        default="no_rag",
+        help="Execution mode"
+    )
+
+    parser.add_argument(
+        "--selective",
+        action="store_true",
+        help="Enable selective prompting"
+    )
+
+    parser.add_argument(
+        "--ablation",
+        action="store_true",
+        help="Enable progressive RAG ablation study"
+    )
+
+    parser.add_argument(
+        "--rag-ratio",
+        type=float,
+        default=0.2,
+        help="RAG ratio for ablation (0.2, 0.4, 0.6, 0.8, 1.0)"
+    )
+
+    args = parser.parse_args()
+
+    # ------------------ Init RAG ------------------
+    rag = RAGRecipe(index_name=args.index_name)
+    rag.load_clip()
+    rag.set_text_model()
+
+    assistant = FoodAssistant(rag=rag)
+
+    os.makedirs(os.path.dirname(args.output_file), exist_ok=True)
+
+    # ------------------ Execution ------------------
+    if args.mode == "semantic_search":
+
+        assistant.predict_with_semantic_search(
+            input_file=args.input_file,
+            output_file=args.output_file
+        )
+
+    else:
+
+        is_rag = args.mode == "rag"
+
+        assistant.process_json_and_predict(
+            input_file=args.input_file,
+            output_file=args.output_file,
+            is_rag=is_rag,
+            is_selective=args.selective,
+            is_ablation_study=args.ablation,
+            rag_ratio=args.rag_ratio
+        )
+
+    print("\nPipeline finished successfully.")

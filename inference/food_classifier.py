@@ -8,6 +8,7 @@ from datasets import load_dataset
 from sklearn.metrics import accuracy_score, f1_score
 import json
 import os
+import argparse
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -219,26 +220,71 @@ class FoodEvaluator:
 
 if __name__ == "__main__":
 
-    model_dir = "nateraw/food"
-    test_dir = "dataset/image/merged/test"
+    parser = argparse.ArgumentParser(
+        description="Evaluate a food classification model"
+    )
 
-    # Init classifier
-    classifier = FoodClassifier(model_dir)
+    parser.add_argument(
+        "--model-dir",
+        type=str,
+        required=True,
+        help="Path or HuggingFace model directory"
+    )
 
-    # Init evaluator
+    parser.add_argument(
+        "--data-dir",
+        type=str,
+        required=True,
+        help="Path to test dataset (imagefolder format)"
+    )
+
+    parser.add_argument(
+        "--result-dir",
+        type=str,
+        required=True,
+        help="Directory where results will be saved"
+    )
+
+    parser.add_argument(
+        "--mode",
+        type=str,
+        choices=["strict", "semantic"],
+        default="semantic",
+        help="Evaluation mode"
+    )
+
+    parser.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Limit number of evaluated samples"
+    )
+
+    args = parser.parse_args()
+
+    # ---------------- Init ----------------
+    classifier = FoodClassifier(args.model_dir)
     evaluator = FoodEvaluator(classifier)
 
-    # Evaluate
-    results = evaluator.evaluate_semantic(test_dir)
+    # ---------------- Evaluate ----------------
+    if args.mode == "strict":
+        results = evaluator.evaluate_strict(
+            test_dir=args.data_dir,
+            limit=args.limit
+        )
+    else:
+        results = evaluator.evaluate_semantic(
+            test_dir=args.data_dir,
+            limit=args.limit
+        )
 
-    # Save results
-    save_dir = f"results/{model_dir.split('/')[-1]}"
+    # ---------------- Save results ----------------
+    model_name = args.model_dir.split("/")[-1]
+    save_dir = os.path.join(args.result_dir, model_name)
+
     os.makedirs(save_dir, exist_ok=True)
 
-    out_file = os.path.join(
-        save_dir,
-        f"{test_dir.split('/')[-2]}_metrics.json"
-    )
+    out_file = os.path.join(save_dir, "metrics.json")
 
     with open(out_file, "w") as f:
         json.dump(results, f, indent=4)
