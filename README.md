@@ -75,7 +75,8 @@ cp .env.example .env
 ├── src/
 │   ├── application/            # Business logic (use cases)
 │   │   └── orkg/
-│   │       └── food_export_service.py
+│   │       ├── food_import_service.py    # Import USDA-enriched data into ORKG
+│   │       └── food_retrieve_service.py  # Retrieve/export food data from ORKG
 │   ├── config/                 # Centralized settings/environment
 │   │   ├── settings.py
 │   │   ├── utils.py            # Compatibility wrapper
@@ -89,13 +90,10 @@ cp .env.example .env
 
 ## Architecture Notes
 
-- **Business logic** is centralized in `src/application/orkg/food_export_service.py`.
+- **Import pipeline** (USDA JSON -> ORKG) lives in `src/application/orkg/food_import_service.py`.
+- **Retrieve pipeline** (ORKG -> JSON export) lives in `src/application/orkg/food_retrieve_service.py`.
 - **Infrastructure code** (API clients) lives in `src/infrastructure/clients/`.
 - **Configuration** is centralized in `src/config/settings.py`.
-- Existing scripts remain usable:
-  - `python import/orkg_import.py ...`
-  - `python retrieve/get_from_orkg.py ...`
-- This refactor reorganizes code boundaries without changing ORKG export behavior.
 
 ## Fine-Tuning
 The finetuning folder contains the code used to fine-tune the food classification model.
@@ -191,12 +189,12 @@ python retrieve/get_from_usda.py \
   --image-base-url https://my-bucket/fruitveg81/
 ```
 
-### ORKG export
+### ORKG retrieval/export
 
-The ORKG export CLI is available from both legacy entrypoints:
+Use the retrieve entrypoint to export food resources from ORKG:
 
 ```bash
-python import/orkg_import.py --mode ids --ids R717607,R723954 --output food.json
+python retrieve/get_from_orkg.py --mode ids --ids R717607,R723954 --output food.json
 ```
 
 or
@@ -204,3 +202,13 @@ or
 ```bash
 python retrieve/get_from_orkg.py --mode class --class-ids C34019 --output food.json
 ```
+
+### ORKG import
+
+Use the import entrypoint to push USDA-enriched JSON data into ORKG:
+
+```bash
+python import/orkg_import.py
+```
+
+Note: default import dataset path and range are currently defined in `src/application/orkg/food_import_service.py`.
